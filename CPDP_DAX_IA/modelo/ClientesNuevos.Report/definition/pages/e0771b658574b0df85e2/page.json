@@ -1,0 +1,8 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.1.0/schema.json",
+  "name": "e0771b658574b0df85e2",
+  "displayName": "Nuevos y reactivados",
+  "displayOption": "FitToPage",
+  "height": 720,
+  "width": 1280
+}

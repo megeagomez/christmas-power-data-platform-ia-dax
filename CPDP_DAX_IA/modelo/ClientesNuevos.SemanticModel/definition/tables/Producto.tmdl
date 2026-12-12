@@ -1,0 +1,66 @@
+/// Producto con su jerarquía (DimProduct) y las reglas de negocio de reglas_producto.csv: rol (principal o complemento) y gama.
+table Producto
+	lineageTag: cc09e270-c798-44a6-9f20-277ff399498f
+
+	column 'Id producto'
+		dataType: int64
+		isHidden
+		isKey
+		formatString: 0
+		lineageTag: 404b5ee4-6d0d-4da4-9680-2f1317023afe
+		summarizeBy: none
+		sourceColumn: ProductKey
+
+	/// Clave de negocio. Une con reglas_producto.csv.
+	column Referencia
+		dataType: string
+		lineageTag: b3e87d31-f6fc-4f32-9e48-9148fcd9fc3a
+		summarizeBy: none
+		sourceColumn: ProductAlternateKey
+
+	column Producto
+		dataType: string
+		lineageTag: 19ea656b-ce74-452a-a4c6-67112a34dee4
+		summarizeBy: none
+		sourceColumn: Producto
+
+	column Subcategoría
+		dataType: string
+		lineageTag: 0dc96a52-f427-43df-9d2d-48be0c5292ba
+		summarizeBy: none
+		sourceColumn: Subcategoria
+
+	column Categoría
+		dataType: string
+		lineageTag: 16118dd2-b34f-4bc5-a40c-083a032628a5
+		summarizeBy: none
+		sourceColumn: Categoria
+
+	/// Principal = bicicleta; Complemento = accesorios y ropa. Regla de negocio de reglas_producto.csv.
+	column 'Rol del producto'
+		dataType: string
+		lineageTag: 1187329f-60a4-4a5f-b0ea-951684d7117e
+		summarizeBy: none
+		sourceColumn: RolProducto
+
+	/// Básica, Media o Alta: tercil del precio de lista dentro de su subcategoría (sólo producto principal).
+	column Gama
+		dataType: string
+		lineageTag: e8759223-dfb6-4bec-be37-69ac2e17ad25
+		summarizeBy: none
+		sourceColumn: Gama
+
+	column 'Orden de gama'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: f9331cb5-a08d-4dd1-a025-bcb164d7b519
+		summarizeBy: none
+		sourceColumn: GamaOrden
+
+	partition Producto = m
+		mode: import
+		source = ProductoBase
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,17 @@
+schema: spec-driven
+
+context: |
+  Proyecto: modelo semántico y informe Power BI «ClientesNuevos» (carpeta CPDP_DAX_IA/modelo) sobre
+  AdventureWorksDW2022 local (SQL Server) más dos CSV (datos/) unidos con consultas M.
+  Redacta todos los artefactos en español. Los marcadores de OpenSpec (ADDED, MODIFIED, Requirement,
+  Scenario, WHEN, THEN) y las palabras clave MUST / SHALL se dejan en inglés para que el validador funcione.
+  El DW está inflado (~9x líneas de venta): los importes no son reales, el número de clientes sí.
+  Las definiciones de negocio viven también en CPDP_DAX_IA/glosario.md; si cambia una spec, se actualiza ahí
+  y en la descripción (///) de la medida.
+
+rules:
+  proposal:
+    - Incluye siempre una sección «Feedback del cliente» con quién lo dijo, cuándo y qué dijo.
+    - Indica qué queda fuera del alcance.
+  tasks:
+    - Cada tarea es comprobable; la última de cada cambio es la validación con el cliente.

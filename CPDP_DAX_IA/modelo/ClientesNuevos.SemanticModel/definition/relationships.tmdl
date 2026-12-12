@@ -1,0 +1,35 @@
+relationship 'Ventas - Fecha'
+	fromColumn: Ventas.'Fecha de pedido'
+	toColumn: Fecha.Fecha
+
+relationship 'Ventas - Cliente'
+	fromColumn: Ventas.'Id cliente'
+	toColumn: Cliente.'Id cliente'
+
+relationship 'Ventas - Producto'
+	fromColumn: Ventas.'Id producto'
+	toColumn: Producto.'Id producto'
+
+relationship 'Contactos - Cliente'
+	fromColumn: Contactos.'Id cliente'
+	toColumn: Cliente.'Id cliente'
+
+relationship 'Contactos - Fecha lead'
+	fromColumn: Contactos.'Fecha lead'
+	toColumn: Fecha.Fecha
+
+relationship 'Contactos - Fecha contacto'
+	isActive: false
+	fromColumn: Contactos.'Fecha contacto'
+	toColumn: Fecha.Fecha
+
+relationship 'Contactos - Fecha cliente'
+	isActive: false
+	fromColumn: Contactos.'Fecha cliente'
+	toColumn: Fecha.Fecha
+
+relationship 'Cliente - Fecha primera compra'
+	isActive: false
+	fromColumn: Cliente.'Fecha primera compra'
+	toColumn: Fecha.Fecha
+

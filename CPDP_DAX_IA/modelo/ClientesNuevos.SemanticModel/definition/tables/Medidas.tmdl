@@ -1,0 +1,204 @@
+/// Tabla de medidas. Cada medida documenta en su descripción la definición de negocio, el grano, la fuente y las trampas conocidas.
+table Medidas
+	lineageTag: 12fb0ad0-35f8-4c86-bf88-a2b5a010c67e
+
+	/// Importe de las líneas de venta (SalesAmount), sin portes ni impuestos.
+	/// OJO: el DW local está inflado (≈9 veces las líneas originales), úsalo para comparar proporciones, no como cifra real.
+	measure Ventas = SUM(Ventas[Importe])
+		formatString: #,0
+		displayFolder: 1 · Punto de partida
+		lineageTag: a6855f87-a9e4-4c0f-a9d9-f3c8db46da07
+
+	/// Clientes DISTINTOS con alguna compra en el periodo. NO es 'clientes nuevos': incluye a los que ya compraban antes.
+	/// Es lo que suele proponer la IA ante la petición ambigua 'cuenta los clientes nuevos'.
+	measure 'Clientes activos' = DISTINCTCOUNT(Ventas[Id cliente])
+		formatString: #,0
+		displayFolder: 1 · Punto de partida
+		lineageTag: 7abe0352-332f-469a-b691-e68e6afe499f
+
+	/// DEFINICIÓN COMERCIAL. Clientes cuya primera compra (atributo DateFirstPurchase del DW) cae dentro del periodo.
+	/// Grano: cliente. Fuente: Cliente[Fecha primera compra]. Requiere USERELATIONSHIP porque Cliente-Fecha es una relación inactiva.
+	/// No reacciona al filtro de producto: es 'nuevo en la compañía', no 'nuevo en la categoría'.
+	measure 'Clientes nuevos (alta en el DW)' =
+			CALCULATE(
+			    COUNTROWS(Cliente),
+			    USERELATIONSHIP(Cliente[Fecha primera compra], Fecha[Fecha])
+			)
+		formatString: #,0
+		displayFolder: 2 · Cliente nuevo: definiciones
+		lineageTag: 9d02ea6d-6df4-4416-8012-b586e35c3514
+
+	/// MISMA DEFINICIÓN que 'alta en el DW', pero deducida de las ventas: la primera compra de la historia cae en el periodo.
+	/// Versión 'primer intento': correcta, pero recorre las ventas cliente a cliente (una transición de contexto por cada cliente del periodo). Sirve de referencia para comprobar que ambas definiciones cuadran.
+	measure 'Clientes nuevos (primera compra, v1)' =
+			VAR _ini = MIN(Fecha[Fecha])
+			VAR _fin = MAX(Fecha[Fecha])
+			RETURN
+			    COUNTROWS(
+			        FILTER(
+			            VALUES(Ventas[Id cliente]),
+			            VAR _primera =
+			                CALCULATE(MIN(Ventas[Fecha de pedido]), REMOVEFILTERS(Fecha), REMOVEFILTERS(Producto))
+			            RETURN _primera >= _ini && _primera <= _fin
+			        )
+			    )
+		formatString: #,0
+		displayFolder: 2 · Cliente nuevo: definiciones
+		lineageTag: 15afa285-0472-4a79-a2dd-e84ab5517ff8
+
+	/// MISMA DEFINICIÓN y mismo resultado que la v1, pero apoyándose en la columna Cliente[Fecha primera compra] en vez de recorrer las ventas cliente a cliente.
+	/// Resultado idéntico a la v1; el motor de almacenamiento resuelve el filtro sin transición de contexto por cliente.
+	measure 'Clientes nuevos (primera compra, v2 optimizada)' =
+			VAR _ini = MIN(Fecha[Fecha])
+			VAR _fin = MAX(Fecha[Fecha])
+			RETURN
+			    CALCULATE(
+			        DISTINCTCOUNT(Ventas[Id cliente]),
+			        KEEPFILTERS(Cliente[Fecha primera compra] >= _ini && Cliente[Fecha primera compra] <= _fin)
+			    )
+		formatString: #,0
+		displayFolder: 2 · Cliente nuevo: definiciones
+		lineageTag: 715217fb-f422-41ed-8cb1-7ac9e44901fa
+
+	/// DEFINICIÓN DE NEGOCIO ALTERNATIVA ('nuevo' = sin compras en los 365 días anteriores al inicio del periodo).
+	/// Incluye los nuevos de verdad y los REACTIVADOS (clientes antiguos que volvieron tras más de 12 meses sin comprar).
+	measure 'Clientes nuevos o reactivados (12 meses)' =
+			VAR _ini = MIN(Fecha[Fecha])
+			VAR _previos =
+			    CALCULATETABLE(
+			        VALUES(Ventas[Id cliente]),
+			        DATESBETWEEN(Fecha[Fecha], _ini - 365, _ini - 1)
+			    )
+			RETURN
+			    COUNTROWS(EXCEPT(VALUES(Ventas[Id cliente]), _previos))
+		formatString: #,0
+		displayFolder: 2 · Cliente nuevo: definiciones
+		lineageTag: a60ff110-f367-4a45-8813-95649ec4d40b
+
+	/// Clientes que ya habían comprado alguna vez pero llevaban más de 365 días sin hacerlo. Es la diferencia entre las dos definiciones anteriores.
+	measure 'Clientes reactivados' = [Clientes nuevos o reactivados (12 meses)] - [Clientes nuevos (alta en el DW)]
+		formatString: #,0
+		displayFolder: 2 · Cliente nuevo: definiciones
+		lineageTag: 6c9eea7e-edcb-4392-a4ad-7db33d4bb94c
+
+	/// DEFINICIÓN DE MARKETING (flujo). Personas que se convierten en cliente dentro del periodo, sea cual sea el momento en que fueron lead.
+	/// Fuente: contactos_marketing.csv, columna Fecha cliente (relación inactiva, de ahí el USERELATIONSHIP). Los prospectos no tienen fecha de cliente y no cuentan.
+	measure 'Clientes nuevos (conversión de lead, flujo)' =
+			CALCULATE(
+			    COUNTROWS(Contactos),
+			    USERELATIONSHIP(Contactos[Fecha cliente], Fecha[Fecha])
+			)
+		formatString: #,0
+		displayFolder: 2 · Cliente nuevo: definiciones
+		lineageTag: ec7cdc4d-4f43-46d5-a415-86b53de169c8
+
+	/// Personas que entran en el embudo (primer contacto de marketing) en el periodo, hayan comprado después o no. Usa la relación activa con Fecha lead.
+	measure Leads = COUNTROWS(Contactos)
+		formatString: #,0
+		displayFolder: 3 · Embudo de marketing
+		lineageTag: eec89f1a-1d08-461d-9622-1fd16c5b0a97
+
+	/// Leads que tienen su primer contacto comercial dentro del periodo (se excluyen los que nunca han sido contactados: no tienen fecha).
+	measure 'Contactos comerciales' =
+			CALCULATE(
+			    COUNTROWS(Contactos),
+			    USERELATIONSHIP(Contactos[Fecha contacto], Fecha[Fecha])
+			)
+		formatString: #,0
+		displayFolder: 3 · Embudo de marketing
+		lineageTag: a1ae6b7a-89a4-4142-9745-72765103d947
+
+	/// DEFINICIÓN DE MARKETING (cohorte). Leads captados en el periodo que YA son clientes hoy, aunque hayan comprado en un periodo posterior. Responde a '¿cuántos de los leads de 2013 han acabado comprando?'.
+	measure 'Clientes de la cohorte de leads' = CALCULATE(COUNTROWS(Contactos), Contactos[Estado actual] = "Cliente")
+		formatString: #,0
+		displayFolder: 3 · Embudo de marketing
+		lineageTag: 75824e29-fa84-4ddb-857e-56e959aea1f8
+
+	/// Clientes de la cohorte de leads / leads captados en el mismo periodo.
+	measure '% Conversión de la cohorte' = DIVIDE([Clientes de la cohorte de leads], [Leads])
+		formatString: 0.0%
+		displayFolder: 3 · Embudo de marketing
+		lineageTag: a905beb0-ba57-499b-8475-1a6698e90a91
+
+	/// Regla v1 de clasificación (Power Query + reglas_producto.csv). Líneas de la primera compra del cliente.
+	measure 'Ventas nuevas' = CALCULATE([Ventas], Ventas[Tipo de venta] = "Nueva")
+		formatString: #,0
+		displayFolder: 4 · Clasificación de ventas
+		lineageTag: e2821d90-1737-4463-a487-293aba7e0939
+
+	/// Regla v1 de clasificación (Power Query + reglas_producto.csv). Líneas de la primera vez que el cliente compra una categoría distinta, después de su primera compra.
+	measure 'Ventas cross-selling' = CALCULATE([Ventas], Ventas[Tipo de venta] = "Cross-selling")
+		formatString: #,0
+		displayFolder: 4 · Clasificación de ventas
+		lineageTag: de379605-2e40-4eea-8736-c12efa9203a8
+
+	/// Regla v1 de clasificación (Power Query + reglas_producto.csv). Líneas de una bicicleta de gama superior a la de su primera bicicleta.
+	measure 'Ventas up-selling' = CALCULATE([Ventas], Ventas[Tipo de venta] = "Up-selling")
+		formatString: #,0
+		displayFolder: 4 · Clasificación de ventas
+		lineageTag: f49cde7f-763c-4f3a-9f34-984a3a32f6ec
+
+	/// Regla v1 de clasificación (Power Query + reglas_producto.csv). El resto: el cliente repite categoría y gama.
+	measure 'Ventas recompra' = CALCULATE([Ventas], Ventas[Tipo de venta] = "Recompra")
+		formatString: #,0
+		displayFolder: 4 · Clasificación de ventas
+		lineageTag: f2c3c902-4535-4334-9cfc-3b8c92eaf14a
+
+	/// Peso del cross-selling sobre las ventas del periodo.
+	measure '% Ventas cross-selling' = DIVIDE([Ventas cross-selling], [Ventas])
+		formatString: 0.0%
+		displayFolder: 4 · Clasificación de ventas
+		lineageTag: c13a9e11-c8b2-49ec-8a0d-bcade7d98913
+
+	/// Test de reconciliación: las dos formas de calcular 'nuevo' deben dar 0 sin filtros de producto. Si no es 0, una de las dos definiciones está mal.
+	measure 'Diferencia entre definiciones (alta - primera compra)' = [Clientes nuevos (alta en el DW)] - [Clientes nuevos (primera compra, v2 optimizada)]
+		formatString: #,0
+		displayFolder: 5 · Control
+		lineageTag: b059e7df-209c-4caa-88d8-53646d3cb9dc
+
+	/// MISMA DEFINICIÓN, versión ingenua: recorre TODOS los clientes (ALL) y calcula la primera compra de cada uno, también con filtros de periodo estrechos.
+	/// Resultado correcto e idéntico al resto, pero con el coste en el motor de fórmulas (>99 % FE) y unas 4 veces más lenta que la v1 y decenas de veces más que la v2 en frío (medido sobre 543 k líneas).
+	measure 'Clientes nuevos (v0 ingenua)' =
+			COUNTROWS(
+			    FILTER(
+			        ALL(Cliente[Id cliente]),
+			        VAR _primera = CALCULATE(MIN(Ventas[Fecha de pedido]), ALL(Fecha))
+			        RETURN _primera >= MIN(Fecha[Fecha]) && _primera <= MAX(Fecha[Fecha])
+			    )
+			)
+		formatString: #,0
+		displayFolder: 2 · Cliente nuevo: definiciones
+		lineageTag: 2ba6ea5f-949c-4e98-9348-e318e4529846
+
+	/// Peso de los clientes nuevos (alta en el DW) sobre los clientes con compra en el periodo.
+	measure '% Nuevos sobre activos' = DIVIDE([Clientes nuevos (alta en el DW)], [Clientes activos])
+		formatString: 0.0%
+		displayFolder: 1 · Punto de partida
+		lineageTag: 473e2dea-701d-4f8e-b716-3238674c075e
+
+	/// Texto con los filtros de Año y País que se aplican a la página (los segmentadores están en la portada). No es una medida de negocio.
+	measure 'Filtros aplicados' =
+			VAR _anio = IF(ISFILTERED(Fecha[Año]), CONCATENATEX(VALUES(Fecha[Año]), Fecha[Año], ", ", Fecha[Año], ASC), "todos")
+			VAR _pais = IF(ISFILTERED(Cliente[País]), CONCATENATEX(VALUES(Cliente[País]), Cliente[País], ", ", Cliente[País], ASC), "todos")
+			RETURN "Filtros · Año: " & _anio & "  ·  País: " & _pais
+		formatString: General
+		displayFolder: Informe
+		lineageTag: 35cb3a80-5dda-40e7-9d90-229431c6464c
+
+	column Columna
+		dataType: string
+		isHidden
+		lineageTag: ae0d721e-4cb9-47ce-a7cb-97168589190c
+		summarizeBy: none
+		sourceColumn: Columna
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Medidas = m
+		mode: import
+		source = #table(type table [Columna = text], {})
+
+	annotation PBI_ResultType = Table
+

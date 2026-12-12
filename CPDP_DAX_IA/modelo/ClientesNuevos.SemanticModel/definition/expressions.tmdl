@@ -1,0 +1,36 @@
+/// Servidor SQL con AdventureWorksDW2022.
+expression Servidor = "localhost" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 11111111-0000-4000-8000-000000000001
+
+	annotation PBI_ResultType = Text
+
+/// Base de datos origen. Sólo se lee: no se modifica.
+expression BaseDatos = "AdventureWorksDW2022" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 11111111-0000-4000-8000-000000000002
+
+	annotation PBI_ResultType = Text
+
+/// Carpeta (con barra final) de los CSV complementarios: contactos_marketing.csv y reglas_producto.csv.
+expression CarpetaDatos = "D:\Presentaciones\2026\12. Christmas Power data Platform\CPDP_DAX_IA\datos\" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 11111111-0000-4000-8000-000000000003
+
+	annotation PBI_ResultType = Text
+
+/// Producto del DW (versión vigente de cada referencia y versiones históricas, porque la tabla de hechos apunta a la versión) con el rol y la gama que aporta reglas_producto.csv.
+expression ProductoBase =
+		let
+		    Origen = Sql.Database(Servidor, BaseDatos),
+		    Consulta = Value.NativeQuery(Origen,
+		        "SELECT p.ProductKey, p.ProductAlternateKey, p.EnglishProductName AS Producto, s.EnglishProductSubcategoryName AS Subcategoria, c.EnglishProductCategoryName AS Categoria FROM dbo.DimProduct p JOIN dbo.DimProductSubcategory s ON s.ProductSubcategoryKey = p.ProductSubcategoryKey JOIN dbo.DimProductCategory c ON c.ProductCategoryKey = s.ProductCategoryKey",
+		        null, [EnableFolding = true]),
+		    CsvReglas = Csv.Document(File.Contents(CarpetaDatos & "reglas_producto.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+		    Reglas = Table.TransformColumnTypes(Table.PromoteHeaders(CsvReglas, [PromoteAllScalars = true]),
+		        {{"ProductAlternateKey", type text}, {"RolProducto", type text}, {"Gama", type text}, {"GamaOrden", Int64.Type}}, "en-US"),
+		    Unido = Table.NestedJoin(Consulta, {"ProductAlternateKey"}, Reglas, {"ProductAlternateKey"}, "Regla", JoinKind.LeftOuter),
+		    Expandido = Table.ExpandTableColumn(Unido, "Regla", {"RolProducto", "Gama", "GamaOrden"})
+		in
+		    Expandido
+	lineageTag: 11111111-0000-4000-8000-000000000004
+
+	annotation PBI_ResultType = Table
+

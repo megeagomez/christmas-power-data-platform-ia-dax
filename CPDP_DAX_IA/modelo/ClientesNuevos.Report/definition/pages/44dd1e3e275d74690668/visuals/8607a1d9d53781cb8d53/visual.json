@@ -1,0 +1,174 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "name": "8607a1d9d53781cb8d53",
+  "position": {
+    "x": 24,
+    "y": 468,
+    "z": 110000,
+    "height": 236,
+    "width": 800,
+    "tabOrder": 110000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Fecha"
+                    }
+                  },
+                  "Property": "Año-mes"
+                }
+              },
+              "queryRef": "Fecha.Año-mes",
+              "nativeQueryRef": "Año-mes"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Medidas"
+                    }
+                  },
+                  "Property": "Clientes nuevos (alta en el DW)"
+                }
+              },
+              "queryRef": "Medidas.Clientes nuevos (alta en el DW)",
+              "nativeQueryRef": "Clientes nuevos (alta en el DW)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Medidas"
+                    }
+                  },
+                  "Property": "Clientes nuevos (primera compra, v2 optimizada)"
+                }
+              },
+              "queryRef": "Medidas.Clientes nuevos (primera compra, v2 optimizada)",
+              "nativeQueryRef": "Clientes nuevos (primera compra, v2 optimizada)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Medidas"
+                    }
+                  },
+                  "Property": "Clientes nuevos (primera compra, v1)"
+                }
+              },
+              "queryRef": "Medidas.Clientes nuevos (primera compra, v1)",
+              "nativeQueryRef": "Clientes nuevos (primera compra, v1)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Medidas"
+                    }
+                  },
+                  "Property": "Diferencia entre definiciones (alta - primera compra)"
+                }
+              },
+              "queryRef": "Medidas.Diferencia entre definiciones (alta - primera compra)",
+              "nativeQueryRef": "Diferencia entre definiciones (alta - primera compra)"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "Fecha"
+                  }
+                },
+                "Property": "Año-mes"
+              }
+            },
+            "direction": "Descending"
+          }
+        ]
+      }
+    },
+    "objects": {
+      "columnHeaders": [
+        {
+          "properties": {
+            "columnAdjustment": {
+              "expr": {
+                "Literal": {
+                  "Value": "'growToFit'"
+                }
+              }
+            },
+            "autoSizeColumnWidth": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Control por mes'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Tiempos medidos en DAX Studio: v0 ≈ 820 ms · v1 ≈ 190 ms · v2 ≈ 20–50 ms'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

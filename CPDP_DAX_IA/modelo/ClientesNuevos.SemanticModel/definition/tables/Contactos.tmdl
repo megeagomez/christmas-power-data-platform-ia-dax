@@ -1,0 +1,95 @@
+/// Ciclo de vida de marketing (contactos_marketing.csv): una fila por persona, con la fecha en que fue lead, la del primer contacto comercial y la de conversión a cliente. Incluye prospectos que nunca han comprado.
+table Contactos
+	lineageTag: 512206c2-efe8-4dfe-b93b-4b08df494c86
+
+	/// Vacío en los prospectos.
+	column 'Id cliente'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: d4fbd784-57f5-41d6-8c71-3a991cc13394
+		summarizeBy: none
+		sourceColumn: CustomerKey
+
+	column 'Id prospecto'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 3fc6d86e-8c39-440a-bc1f-64c6669ee92f
+		summarizeBy: none
+		sourceColumn: ProspectoKey
+
+	column 'Canal de origen'
+		dataType: string
+		lineageTag: a8b2fbaa-bcf1-4eb3-911e-64ffdf6d5af6
+		summarizeBy: none
+		sourceColumn: CanalOrigen
+
+	/// Primer contacto de marketing con la persona. Relación ACTIVA con Fecha.
+	column 'Fecha lead'
+		dataType: dateTime
+		formatString: dd/mm/yyyy
+		lineageTag: b94d1e69-59ee-4fed-8229-8b39f2afb49f
+		summarizeBy: none
+		sourceColumn: FechaLead
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	/// Primer contacto comercial (el lead se convierte en contacto). Vacía si nadie le ha contactado. Relación inactiva.
+	column 'Fecha contacto'
+		dataType: dateTime
+		formatString: dd/mm/yyyy
+		lineageTag: 81e10d20-c932-4121-8751-9790c1afd625
+		summarizeBy: none
+		sourceColumn: FechaContacto
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	/// Fecha de conversión a cliente (primera compra). Vacía en los prospectos. Relación inactiva.
+	column 'Fecha cliente'
+		dataType: dateTime
+		formatString: dd/mm/yyyy
+		lineageTag: 7f42c981-b0a0-4b8e-82a5-a7fb53d0fb14
+		summarizeBy: none
+		sourceColumn: FechaCliente
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	/// Lead, Contacto, Descartado o Cliente.
+	column 'Estado actual'
+		dataType: string
+		lineageTag: dcdbe394-a3aa-4b1a-9f98-646a69d2c378
+		summarizeBy: none
+		sourceColumn: EstadoActual
+
+	column IdContacto
+		dataType: string
+		lineageTag: 8a2a53df-1757-4915-af0e-76481e215d4e
+		summarizeBy: none
+		sourceColumn: IdContacto
+
+		annotation SummarizationSetBy = Automatic
+
+	column TipoPersona
+		dataType: string
+		lineageTag: 40acc015-8cac-4756-82dd-69ecaa79428a
+		summarizeBy: none
+		sourceColumn: TipoPersona
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Contactos = m
+		mode: import
+		source =
+				let
+				    Csv = Csv.Document(File.Contents(CarpetaDatos & "contactos_marketing.csv"), [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    Cabeceras = Table.PromoteHeaders(Csv, [PromoteAllScalars = true]),
+				    Tipos = Table.TransformColumnTypes(Cabeceras,
+				        {{"IdContacto", type text}, {"TipoPersona", type text}, {"CustomerKey", Int64.Type}, {"ProspectoKey", Int64.Type},
+				         {"CanalOrigen", type text}, {"FechaLead", type date}, {"FechaContacto", type date}, {"FechaCliente", type date},
+				         {"EstadoActual", type text}}, "en-US")
+				in
+				    Tipos
+
+	annotation PBI_ResultType = Table
+

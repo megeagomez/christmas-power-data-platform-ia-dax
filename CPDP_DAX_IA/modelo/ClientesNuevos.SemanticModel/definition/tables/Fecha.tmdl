@@ -1,0 +1,73 @@
+/// Calendario diario (tabla FechaCasiPerfecta del DW). Marcada como tabla de fechas. Se relaciona de forma ACTIVA con la fecha del pedido (Ventas) y la fecha de alta del lead (Contactos); las demás fechas del modelo (primera compra, contacto, conversión a cliente) tienen relaciones INACTIVAS que activan las medidas con USERELATIONSHIP.
+table Fecha
+	lineageTag: 0c269231-078a-4214-897f-4bb27fbd4a9b
+	dataCategory: Time
+
+	/// Día natural. Clave de la dimensión.
+	column Fecha
+		dataType: dateTime
+		isKey
+		formatString: dd/mm/yyyy
+		lineageTag: 0734b6a1-bb30-430b-822f-594da0b4ec70
+		summarizeBy: none
+		sourceColumn: Fecha
+
+	/// Año natural.
+	column Año
+		dataType: int64
+		formatString: 0
+		lineageTag: a2b9ced0-fe39-4138-983b-093cae9172b9
+		summarizeBy: none
+		sourceColumn: Anio
+
+	/// Trimestre natural (T1 a T4).
+	column Trimestre
+		dataType: string
+		lineageTag: dda9a5ce-cfe2-49cf-9bf8-f7a1dcc0b914
+		summarizeBy: none
+		sourceColumn: Trimestre
+
+	column 'Nº mes'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 2a190075-5d85-4625-8687-148051a528a3
+		summarizeBy: none
+		sourceColumn: NumMes
+
+	/// Nombre del mes.
+	column Mes
+		dataType: string
+		lineageTag: 72d405dd-c5b9-42b0-8de5-f5e514536352
+		summarizeBy: none
+		sourceColumn: Mes
+		sortByColumn: 'Nº mes'
+
+	/// Año y mes en formato AAAA-MM; ordena cronológicamente.
+	column Año-mes
+		dataType: string
+		lineageTag: 2d420da9-ee35-4653-8bf1-fe3879358fb2
+		summarizeBy: none
+		sourceColumn: AnioMes
+
+	/// Último día del mes. Eje continuo de las series mensuales.
+	column 'Fin de mes'
+		dataType: dateTime
+		formatString: mmm yyyy
+		lineageTag: cf2ca3ff-a1bc-4d8c-ad8b-37a83f5a42cc
+		summarizeBy: none
+		sourceColumn: FinMes
+
+	partition Fecha = m
+		mode: import
+		source =
+				let
+				    Origen = Sql.Database(Servidor, BaseDatos),
+				    Consulta = Value.NativeQuery(Origen,
+				        "SELECT [Date] AS Fecha, [Year] AS Anio, 'T' + CAST([Quarter] AS varchar(1)) AS Trimestre, [Month] AS NumMes, [Month Name] AS Mes, CAST([Year] AS varchar(4)) + '-' + RIGHT('0' + CAST([Month] AS varchar(2)), 2) AS AnioMes, EOMONTH([Date]) AS FinMes FROM dbo.FechaCasiPerfecta",
+				        null, [EnableFolding = true])
+				in
+				    Consulta
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,64 @@
+// =====================================================================
+// Consultas de la demo · modelo ClientesNuevos
+// Ejecutar en DAX Studio (Conectar → Power BI / PBI Desktop) con Server Timings activado,
+// o en la vista de consultas DAX de Power BI Desktop. Cache fría: Clear Cache en DAX Studio.
+// =====================================================================
+
+// ---- B. Cuatro definiciones, un año por fila --------------------------
+EVALUATE
+SUMMARIZECOLUMNS (
+    Fecha[Año],
+    FILTER ( VALUES ( Fecha[Año] ), Fecha[Año] IN { 2011, 2012, 2013, 2014 } ),
+    "Activos", [Clientes activos],
+    "Alta DW", [Clientes nuevos (alta en el DW)],
+    "Primera compra v2", [Clientes nuevos (primera compra, v2 optimizada)],
+    "Nuevos o reactivados", [Clientes nuevos o reactivados (12 meses)],
+    "Reactivados", [Clientes reactivados],
+    "Lead→cliente (flujo)", [Clientes nuevos (conversión de lead, flujo)],
+    "Leads", [Leads],
+    "Cohorte", [Clientes de la cohorte de leads],
+    "% conversión cohorte", [% Conversión de la cohorte]
+)
+ORDER BY Fecha[Año]
+
+// ---- Control: las definiciones que deben cuadrar -------------------------
+EVALUATE
+SUMMARIZECOLUMNS (
+    Fecha[Año-mes],
+    "Diferencia", [Diferencia entre definiciones (alta - primera compra)]
+)
+ORDER BY Fecha[Año-mes]
+// Debe devolver 0 (o vacío) en todas las filas.
+
+// ---- C. Rendimiento: ejecutar UNA a UNA con cache fría y comparar ----------
+// C1 · ingenua (v0)
+EVALUATE
+SUMMARIZECOLUMNS ( Fecha[Año-mes], "n", [Clientes nuevos (v0 ingenua)] )
+
+// C2 · recorre las ventas (v1)
+EVALUATE
+SUMMARIZECOLUMNS ( Fecha[Año-mes], "n", [Clientes nuevos (primera compra, v1)] )
+
+// C3 · optimizada (v2)
+EVALUATE
+SUMMARIZECOLUMNS ( Fecha[Año-mes], "n", [Clientes nuevos (primera compra, v2 optimizada)] )
+// Referencia medida (caché fría, 543.591 líneas, 38 meses): v0 ≈ 820 ms (99,6 % motor de fórmulas),
+// v1 ≈ 190 ms, v2 ≈ 20–50 ms. Mismos resultados.
+
+// ---- D. Clasificación de ventas 2013 ------------------------------------
+EVALUATE
+SUMMARIZECOLUMNS (
+    Ventas[Tipo de venta],
+    FILTER ( VALUES ( Fecha[Año] ), Fecha[Año] = 2013 ),
+    "Ventas", [Ventas],
+    "% sobre el total", DIVIDE ( [Ventas], CALCULATE ( [Ventas], REMOVEFILTERS ( Ventas[Tipo de venta] ) ) )
+)
+
+// ---- Prueba de la trampa de relaciones (para contarla, no para ejecutar en limpio) ----
+// Sin USERELATIONSHIP, "contactos" se filtraría por la fecha activa (Fecha lead):
+EVALUATE
+SUMMARIZECOLUMNS (
+    FILTER ( VALUES ( Fecha[Año] ), Fecha[Año] = 2013 ),
+    "Leads (activa)", COUNTROWS ( Contactos ),
+    "Contactos comerciales (USERELATIONSHIP)", [Contactos comerciales]
+)

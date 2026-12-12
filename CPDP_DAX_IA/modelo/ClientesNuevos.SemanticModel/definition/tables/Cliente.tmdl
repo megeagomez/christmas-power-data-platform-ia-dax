@@ -1,0 +1,64 @@
+/// Un cliente por fila (DimCustomer). 'Fecha primera compra' es el atributo que mantiene el DW (DateFirstPurchase): es la base de la definición comercial de cliente nuevo.
+table Cliente
+	lineageTag: f42ec017-3f65-4aa3-8bf9-8c5de31ee360
+
+	/// Clave del cliente en el DW.
+	column 'Id cliente'
+		dataType: int64
+		isHidden
+		isKey
+		formatString: 0
+		lineageTag: 2d3798eb-99b1-44e6-92a9-5ee5578259e0
+		summarizeBy: none
+		sourceColumn: CustomerKey
+
+	/// Nombre y apellidos.
+	column Nombre
+		dataType: string
+		lineageTag: 2fd43199-7ba9-49af-9b99-e1e337128d3b
+		summarizeBy: none
+		sourceColumn: Nombre
+
+	/// Hombre o Mujer.
+	column Género
+		dataType: string
+		lineageTag: 5efb61f2-5892-4c2a-9022-c1fd0547dd4a
+		summarizeBy: none
+		sourceColumn: Genero
+
+	/// Ingresos anuales declarados (USD).
+	column 'Ingresos anuales'
+		dataType: double
+		formatString: #,0
+		lineageTag: 285e9159-05d1-47ed-8b47-11204531d90c
+		summarizeBy: none
+		sourceColumn: IngresosAnuales
+
+	/// País de residencia.
+	column País
+		dataType: string
+		lineageTag: 37539931-3f2b-425e-a4bf-86d25a4eda22
+		summarizeBy: none
+		sourceColumn: Pais
+
+	/// DateFirstPurchase del DW: fecha de la primera compra del cliente. Relación inactiva con Fecha.
+	column 'Fecha primera compra'
+		dataType: dateTime
+		formatString: dd/mm/yyyy
+		lineageTag: 7bb76078-9a77-45e2-98f1-cf95650fdc56
+		summarizeBy: none
+		sourceColumn: FechaPrimeraCompra
+
+	partition Cliente = m
+		mode: import
+		source =
+				let
+				    Origen = Sql.Database(Servidor, BaseDatos),
+				    Consulta = Value.NativeQuery(Origen,
+				        "SELECT c.CustomerKey, c.FirstName + ' ' + c.LastName AS Nombre, CASE c.Gender WHEN 'M' THEN 'Hombre' WHEN 'F' THEN 'Mujer' END AS Genero, c.YearlyIncome AS IngresosAnuales, g.EnglishCountryRegionName AS Pais, CAST(c.DateFirstPurchase AS date) AS FechaPrimeraCompra FROM dbo.DimCustomer c JOIN dbo.DimGeography g ON g.GeographyKey = c.GeographyKey",
+				        null, [EnableFolding = true])
+				in
+				    Consulta
+
+	annotation PBI_ResultType = Table
+

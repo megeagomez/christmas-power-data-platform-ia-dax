@@ -1,0 +1,8 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.1.0/schema.json",
+  "name": "553a089496444f892cea",
+  "displayName": "Clientes por fecha de alta",
+  "displayOption": "FitToPage",
+  "height": 720,
+  "width": 1280
+}

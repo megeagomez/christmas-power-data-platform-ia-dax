@@ -1,0 +1,108 @@
+/// Línea de pedido de venta por internet (FactInternetSales). Atención: en este DW local la tabla está inflada (≈9 veces las líneas originales, con pedidos clonados 'IT11SO…') para pruebas de rendimiento; el número de clientes NO cambia, pero los importes y el número de pedidos sí están inflados.
+table Ventas
+	lineageTag: 14b3e0cc-b604-464d-a1ea-c779933a5fe3
+
+	/// Número de pedido (incluye clones del DW inflado).
+	column Pedido
+		dataType: string
+		lineageTag: 00369fbf-0e29-4b17-960b-f4c819b48a42
+		summarizeBy: none
+		sourceColumn: Pedido
+
+	column Línea
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 2336bfd8-00f9-49f4-9a07-2fd3927889bd
+		summarizeBy: none
+		sourceColumn: Linea
+
+	column 'Id cliente'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 0ac078d6-71a9-4bd1-a70e-106a288549ba
+		summarizeBy: none
+		sourceColumn: CustomerKey
+
+	column 'Id producto'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: ca4aea6d-0dc7-48c4-bd27-fe89835c3649
+		summarizeBy: none
+		sourceColumn: ProductKey
+
+	/// Relación activa con Fecha.
+	column 'Fecha de pedido'
+		dataType: dateTime
+		formatString: dd/mm/yyyy
+		lineageTag: ff5cecbd-9e42-4129-8344-095123e6a925
+		summarizeBy: none
+		sourceColumn: FechaPedido
+
+	column Unidades
+		dataType: int64
+		formatString: #,0
+		lineageTag: c510637b-f75b-4caf-acce-e808c54aec18
+		summarizeBy: none
+		sourceColumn: Unidades
+
+	/// SalesAmount: importe de la línea (sin portes ni impuestos).
+	column Importe
+		dataType: double
+		formatString: #,0.00
+		lineageTag: fdb0bc76-594c-45f7-a0a6-d76cb2e03c1a
+		summarizeBy: sum
+		sourceColumn: Importe
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Regla v1 calculada en Power Query: Nueva (primera compra del cliente), Cross-selling (primera vez que compra esa categoría, después de su primera compra), Up-selling (bicicleta de gama superior a la de su primera bicicleta) y Recompra (el resto).
+	column 'Tipo de venta'
+		dataType: string
+		lineageTag: fcaad322-e777-45cc-b264-04cb3c1d6424
+		summarizeBy: none
+		sourceColumn: TipoVenta
+
+	partition Ventas = m
+		mode: import
+		source =
+				let
+				    Origen = Sql.Database(Servidor, BaseDatos),
+				    Lineas = Value.NativeQuery(Origen,
+				        "SELECT SalesOrderNumber AS Pedido, SalesOrderLineNumber AS Linea, CustomerKey, ProductKey, CAST(OrderDate AS date) AS FechaPedido, OrderQuantity AS Unidades, SalesAmount AS Importe FROM dbo.FactInternetSales",
+				        null, [EnableFolding = true]),
+				    // 1. Atributos de producto (rol y gama vienen de reglas_producto.csv)
+				    Productos = Table.SelectColumns(ProductoBase, {"ProductKey", "Categoria", "RolProducto", "GamaOrden"}),
+				    ConProducto = Table.Buffer(Table.ExpandTableColumn(
+				        Table.NestedJoin(Lineas, {"ProductKey"}, Productos, {"ProductKey"}, "P", JoinKind.LeftOuter),
+				        "P", {"Categoria", "RolProducto", "GamaOrden"})),
+				    // 2. Primera compra de cada cliente (en cualquier categoría)
+				    PrimeraCompra = Table.Group(ConProducto, {"CustomerKey"}, {{"FechaPrimeraCompra", each List.Min([FechaPedido]), type date}}),
+				    // 3. Primera vez que cada cliente compra cada categoría
+				    PrimeraCategoria = Table.Group(ConProducto, {"CustomerKey", "Categoria"}, {{"FechaPrimeraCategoria", each List.Min([FechaPedido]), type date}}),
+				    // 4. Gama de la primera bicicleta de cada cliente (la más alta si compró varias el mismo día)
+				    Bicis = Table.SelectRows(ConProducto, each [RolProducto] = "Principal"),
+				    FechaBici = Table.Group(Bicis, {"CustomerKey"}, {{"FechaPrimeraBici", each List.Min([FechaPedido]), type date}}),
+				    BicisConFecha = Table.ExpandTableColumn(Table.NestedJoin(Bicis, {"CustomerKey"}, FechaBici, {"CustomerKey"}, "F", JoinKind.LeftOuter), "F", {"FechaPrimeraBici"}),
+				    BicisPrimeras = Table.SelectRows(BicisConFecha, each [FechaPedido] = [FechaPrimeraBici]),
+				    PrimeraBici = Table.Group(BicisPrimeras, {"CustomerKey"}, {{"GamaPrimeraBici", each List.Max([GamaOrden]), Int64.Type}}),
+				    J1 = Table.NestedJoin(ConProducto, {"CustomerKey"}, PrimeraCompra, {"CustomerKey"}, "A", JoinKind.LeftOuter),
+				    J1x = Table.ExpandTableColumn(J1, "A", {"FechaPrimeraCompra"}),
+				    J2 = Table.NestedJoin(J1x, {"CustomerKey", "Categoria"}, PrimeraCategoria, {"CustomerKey", "Categoria"}, "B", JoinKind.LeftOuter),
+				    J2x = Table.ExpandTableColumn(J2, "B", {"FechaPrimeraCategoria"}),
+				    J3 = Table.NestedJoin(J2x, {"CustomerKey"}, PrimeraBici, {"CustomerKey"}, "C", JoinKind.LeftOuter),
+				    J3x = Table.ExpandTableColumn(J3, "C", {"GamaPrimeraBici"}),
+				    // 5. Regla v1 de clasificación de la venta (ver glosario.md)
+				    Clasificada = Table.AddColumn(J3x, "TipoVenta", each
+				        if [FechaPedido] = [FechaPrimeraCompra] then "Nueva"
+				        else if [FechaPedido] = [FechaPrimeraCategoria] then "Cross-selling"
+				        else if [RolProducto] = "Principal" and [GamaOrden] > [GamaPrimeraBici] then "Up-selling"
+				        else "Recompra", type text),
+				    Final = Table.SelectColumns(Clasificada, {"Pedido", "Linea", "CustomerKey", "ProductKey", "FechaPedido", "Unidades", "Importe", "TipoVenta"})
+				in
+				    Final
+
+	annotation PBI_ResultType = Table
+

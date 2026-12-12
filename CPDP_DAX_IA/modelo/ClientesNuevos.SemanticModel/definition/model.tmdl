@@ -1,0 +1,22 @@
+model Model
+	culture: es-ES
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	discourageImplicitMeasures
+	sourceQueryCulture: es-ES
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation PBI_QueryOrder = ["Servidor","BaseDatos","CarpetaDatos","ProductoBase","Ventas","Cliente","Producto","Contactos","Fecha","Medidas"]
+
+annotation PBI_ProTooling = ["MCP-PBIModeling","DevMode"]
+
+annotation __PBI_TimeIntelligenceEnabled = 1
+
+ref table Ventas
+ref table Cliente
+ref table Producto
+ref table Contactos
+ref table Fecha
+ref table Medidas
+
